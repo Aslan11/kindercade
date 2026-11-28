@@ -156,8 +156,16 @@ class Progress {
 
   /* ----------------------------------------------------------- game state */
 
-  /** Highest level the child has unlocked in a game. */
-  levelFor(id) { return Math.max(this.player.games[id]?.level || 1, startLevel(this.age)); }
+  /**
+   * Highest level the child has unlocked in a game. Two stars on a level opens
+   * the next one, even if that level was only added after they earned them.
+   */
+  levelFor(id) {
+    const g = this.player.games[id];
+    let level = Math.max(g?.level || 1, startLevel(this.age));
+    while ((g?.levels[level - 1] || 0) >= 2) level++;
+    return level;
+  }
 
   /** Best stars on one level, or across the whole game when `level` is omitted. */
   starsFor(id, level = 0) {

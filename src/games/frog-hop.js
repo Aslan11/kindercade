@@ -3,7 +3,8 @@
  *
  * Counting aloud is a song; knowing which numeral comes next is a skill. The
  * frog can only cross the pond by landing on the lily pads in order — forwards,
- * backwards, with a gap to fill, or skipping in twos, fives and tens.
+ * backwards, with a gap to fill, or skipping in twos, fives and tens. The top
+ * levels skip backwards, count in threes, and wander up towards a hundred.
  */
 
 import * as THREE from '../core/three.js';
@@ -21,7 +22,13 @@ const TRAILS = {
   2: () => [up(1, 6), up(1, 8), up(5, 5, -1), up(1, 10), up(10, 6, -1)],
   3: () => range(6).map((i) => up(randInt(1, 6 + i * 2), 5)),
   4: () => [up(2, 5, 2), up(10, 5, 10), up(5, 5, 5), up(2, 7, 2), up(10, 7, 10)],
+  5: () => [up(20, 6, -2), up(3, 6, 3), up(50, 6, -5), up(100, 6, -10), up(randInt(5, 9) * 2, 6, -2), up(18, 6, -3)],
+  6: () => [
+    up(randInt(21, 45), 6), up(randInt(1, 9), 6, 10), up(randInt(50, 75), 6),
+    up(randInt(60, 99), 6, -1), up(randInt(11, 39), 6, 10), up(randInt(80, 94), 6),
+  ],
 };
+const COUNT_BY = { 1: 'ones', 2: 'twos', 3: 'threes', 5: 'fives', 10: 'tens' };
 const START = [-5.1, 0.28, 0.3], FINISH = [4.95, 0.28, 0.1], TREAT = [4.7, 0.36, 1.7];
 const TREATS = ['ladybug', 'butterfly', 'bee', 'cupcake', 'strawberry', 'crown'];
 
@@ -121,9 +128,12 @@ export default class FrogHop extends Game {
   /** Pads are scattered; tap them in order. */
   async orderRound(trail) {
     const step = trail[1] - trail[0];
+    const lo = Math.min(...trail), hi = Math.max(...trail);
     const decoys = this.level === 4
       ? sample(up(1, trail[trail.length - 1]).filter((n) => !trail.includes(n) && (step > 2 ? n % step && n > 5 : true)), 10 - trail.length > 3 ? 3 : 2)
-      : [];
+      // Up top, the decoys sit among the trail's own numbers, so near enough is not good enough.
+      : this.level >= 5 ? sample(up(Math.max(1, lo - 3), hi - lo + 7).filter((n) => n <= 100 && !trail.includes(n)), 3)
+        : [];
     const n = trail.length + decoys.length;
     const [cols, rows] = n <= 3 ? [3, 1] : n <= 6 ? [3, 2] : [4, 3];
     const size = n <= 6 ? 1.3 : 1.05;
@@ -136,13 +146,15 @@ export default class FrogHop extends Game {
     const pads = [...trail, ...decoys].map((v, i) => this.pad(v, cells[i], size));
     const how = step === 1 ? ['Hop in order', this.roundsDone ? 'Hop across!' : 'Help the frog cross! Tap the numbers in order.']
       : step === -1 ? ['Count backwards', `Count backwards from ${numberWord(trail[0])}!`]
-        : [`Count in ${step}s`, `Count in ${{ 2: 'twos', 5: 'fives', 10: 'tens' }[step]}!`];
+        : step < 0 ? [`Count back in ${-step}s`, `Count backwards in ${COUNT_BY[-step]}, from ${numberWord(trail[0])}!`]
+          : [`Count in ${step}s`, `Count in ${COUNT_BY[step]}!`];
     await this.wait(0.6);
     this.prompt(how[0], [how[1], `Find ${numberWord(trail[0])}.`]);
     let slips = 0;
     for (const [i, v] of trail.entries()) {
       const open = pads.filter((p) => !trail.slice(0, i).includes(p.value));
-      if (i) this.speech = `What comes after ${numberWord(trail[i - 1])}?`;
+      // Skipping or going backwards, "what comes after" would be ambiguous: say the last two and ask for the next.
+      if (i) this.speech = step === 1 ? `What comes after ${numberWord(trail[i - 1])}?` : `${trail.slice(Math.max(0, i - 2), i).map(numberWord).join(', ')}. What comes next?`;
       const pad = await this.choose(open, pads[i], {
         r: size * 0.82,
         wrong: (p) => [`That is ${numberWord(p.value)}.`, i && this.level > 1 ? this.speech : `Find ${numberWord(v)}.`],

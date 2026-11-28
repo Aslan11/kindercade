@@ -3,18 +3,19 @@
  *
  * The child commits to an answer while the plank is held level; then the props
  * pop away and gravity delivers the verdict. "More" stops being a word and
- * becomes the side that goes thump. The last level turns it round: how many
- * more does it take to balance?
+ * becomes the side that goes thump. Level four turns it round: how many
+ * more does it take to balance? Then two-digit numbers, and finally two sums to
+ * work out before you can say which side is heavier.
  */
 
 import * as THREE from '../core/three.js';
 import { Game, V } from '../core/engine.js';
-import { Toy, numberBlock } from '../core/toy.js';
+import { Toy, block, numberBlock } from '../core/toy.js';
 import { build } from '../core/kit.js';
 import { sky, ground, clouds, greenery, fence, sun } from '../core/scenery.js';
 import { CANDY } from '../core/props.js';
 import { Spring } from '../core/anim.js';
-import { deck, range, randInt, sample, shuffle, nearbyChoices } from '../core/util.js';
+import { deck, pick, range, randInt, sample, shuffle, nearbyChoices } from '../core/util.js';
 import { numberWord, plural } from '../data/words.js';
 
 /** Round, stackable passengers. */
@@ -136,8 +137,25 @@ export default class SeeSaw extends Game {
       const word = most ? 'big' : 'small';
       ask = [`Tap the ${word} one`, `Tap the ${word} ${kind.one}!`];
       reveal = `The ${word} ${kind.one}!`;
+    } else if (this.level === 6) {
+      // Two sums: work both out, then say which side wins.
+      const sums = this.twoSums();
+      weights = sums.map(([a, b]) => a + b);
+      await Promise.all(sides.map((s, i) => {
+        const b = block(`${sums[i][0]}+${sums[i][1]}`, { size: 1.7, width: 2.9, color: CANDY[i * 2], depth: 1 });
+        b.value = weights[i];
+        s.act.add(b);
+        s.riders.push(b);
+        b.position.y = 7;
+        return this.jump(b, [0, 0, 0], { height: 0.2, dur: 0.45, delay: i * 0.25 }).then(() => this.audio.place());
+      }));
+      const said = sums.map(([a, b], i) => `${numberWord(a)} plus ${numberWord(b)} is ${numberWord(weights[i])}.`);
+      const [hi, lo] = [Math.max(...weights), Math.min(...weights)].map(numberWord);
+      ask = [`Which side is ${most ? 'more' : 'less'}?`, `Which side makes ${most ? 'more' : 'less'}?`];
+      reveal = [...(weights[0] < weights[1] ? said : said.reverse()), most ? `${hi} is more than ${lo}!` : `${lo} is less than ${hi}!`];
     } else {
-      weights = this.level === 2 ? sample(range(8).map((n) => n + 1), 2) : sample(range(20).map((n) => n + 1), 2);
+      weights = this.level === 2 ? sample(range(8).map((n) => n + 1), 2)
+        : this.level === 5 ? this.twoDigits() : sample(range(20).map((n) => n + 1), 2);
       const [hi, lo] = [Math.max(...weights), Math.min(...weights)].map(numberWord);
       if (this.level === 2) {
         await Promise.all(sides.map((s, i) => this.load(s, kind, weights[i])));
@@ -163,6 +181,27 @@ export default class SeeSaw extends Game {
     await this.tip(...weights);
     right.riders.forEach((c) => { c.dancing = true; });
     await this.talk(reveal, { min: 1.5 });
+  }
+
+  /** Two different numbers to 99 that are easy to mix up: 46 and 64, 38 and 35, 52 and 72. */
+  twoDigits() {
+    const t = randInt(1, 9), o = randInt(0, 9);
+    const a = t * 10 + o;
+    const mix = pick([
+      o && o !== t ? o * 10 + t : null,                                   // digits swapped
+      t * 10 + ((o + randInt(1, 9)) % 10),                                 // same tens
+      ((t + randInt(0, 7)) % 9 + 1) * 10 + o,                              // same ones
+    ].filter((n) => n && n !== a && n >= 10)) ?? (a === 99 ? 98 : a + 1);
+    return shuffle([a, mix]);
+  }
+
+  /** Two sums within 20 that come out different, but not by much. */
+  twoSums() {
+    for (;;) {
+      const sums = range(2).map(() => { const a = randInt(2, 9); return [a, randInt(1, Math.min(9, 18 - a))]; });
+      const [x, y] = sums.map(([a, b]) => a + b);
+      if (x !== y && Math.abs(x - y) <= 4) return sums;
+    }
   }
 
   async balance(sides, kind) {

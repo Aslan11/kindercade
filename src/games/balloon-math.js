@@ -5,7 +5,9 @@
  * the cloud, two more parachute in; or five are there and two float away on
  * balloons. What is left standing *is* the answer, and every one of them can
  * be tapped and counted. The top level drops the animals and trusts the
- * numerals; the first is simply colours and number shapes.
+ * numerals; the first is simply colours and number shapes. Past that, level
+ * five hides a number in the middle of the sum and level six works in tens and
+ * ones up to a hundred.
  *
  * Half way through, and again at the end, there is a balloon party: no
  * question at all, just pop as many as you like.
@@ -65,7 +67,7 @@ export default class BalloonMath extends Game {
     this.scene.add(wheel);
     this.every((dt) => { wheel.rotation.z += dt * 0.12; });
 
-    if (this.level === 1 || this.level === 4) return;
+    if (this.level === 1 || this.level >= 4) return;
     this.scene.add(build((b) => [-2.6, 0, 2.6].forEach((x) => b.group([x, STAGE_Y - 0.92, 0], [0, 0, 0], [3.4, 1.7, 2.4], () => cloud(b)))));
   }
 
@@ -143,23 +145,45 @@ export default class BalloonMath extends Game {
     let a, b, plus = true;
     if (this.level === 2) { a = randInt(1, 5); b = randInt(1, Math.min(5, 10 - a)); }
     else if (this.level === 3) { a = randInt(3, 10); b = randInt(1, Math.min(5, a - 1)); plus = false; }
-    else if (chance(0.5)) { a = randInt(5, 14); b = randInt(2, Math.min(9, 20 - a)); }
-    else { a = randInt(9, 20); b = randInt(2, 9); plus = false; }
+    else if (this.level === 4 && chance(0.5)) { a = randInt(5, 14); b = randInt(2, Math.min(9, 20 - a)); }
+    else if (this.level === 4) { a = randInt(9, 20); b = randInt(2, 9); plus = false; }
+    else if (this.level === 5) {
+      plus = chance(0.5);
+      if (plus) { a = randInt(2, 12); b = randInt(2, Math.min(9, 20 - a)); } else { a = randInt(8, 20); b = randInt(2, Math.min(9, a - 1)); }
+    } else {
+      // Tens and ones, never carrying: 30 + 40, 43 + 5, 25 + 30, 68 − 20, 57 − 4.
+      plus = chance(0.5);
+      const kind = randInt(0, 2), tens = (n) => Math.floor(n / 10);
+      if (kind === 0) { a = randInt(2, 8) * 10; b = randInt(1, plus ? 9 - tens(a) : tens(a) - 1) * 10; }
+      else if (kind === 1) { a = randInt(2, 9) * 10 + (plus ? randInt(0, 7) : randInt(3, 9)); b = randInt(1, plus ? 9 - (a % 10) : a % 10); }
+      else { a = randInt(1, 6) * 10 + randInt(1, 9); b = randInt(1, plus ? 9 - tens(a) : tens(a)) * 10; }
+    }
     const key = `${a}${plus}${b}`;
     if (key === this.lastSum) return this.makeSum();
     this.lastSum = key;
-    return { a, b, plus, answer: plus ? a + b : a - b };
+    // Level 5 hides the middle number instead of the answer.
+    return { a, b, plus, answer: plus ? a + b : a - b, missing: this.level === 5 };
+  }
+
+  /** The answer and three near misses; in tens and ones, the misses are a ten or a one out. */
+  options(answer) {
+    if (this.level < 6) return nearbyChoices(answer, this.level === 2 ? 3 : 4, 0, 20);
+    const near = shuffle([1, -1, 10, -10, 2, -2, 11, -11, 9, -9].map((d) => answer + d).filter((v) => v >= 0 && v <= 100));
+    const picks = [...near.filter((v) => Math.abs(v - answer) >= 9).slice(0, 2), ...near.filter((v) => Math.abs(v - answer) < 9).slice(0, 1)];
+    return shuffle([answer, ...picks]);
   }
 
   async sumRound(kind) {
-    const { a, b, plus, answer } = this.makeSum();
-    const big = this.level === 4;
+    const { a, b, plus, answer, missing } = this.makeSum();
+    const big = this.level >= 4;
+    const gap = missing ? 2 : 4;              // which part of the sign is the question mark
+    const asked = missing ? b : answer;
     const sign = new THREE.Group();
     sign.position.set(0, big ? 4.7 : 5.55, big ? 0.5 : 0);
     sign.scale.setScalar(big ? 1.5 : 1);
     this.scene.add(sign);
-    const words = [String(a), plus ? '+' : '−', String(b), '=', '?'];
-    const parts = words.map((w, i) => text3d(w, { height: 0.72, color: i % 2 ? '#ffffff' : i === 4 ? '#ffd23c' : this.tint, weight: 0.125 }));
+    const words = missing ? [String(a), plus ? '+' : '−', '?', '=', String(answer)] : [String(a), plus ? '+' : '−', String(b), '=', '?'];
+    const parts = words.map((w, i) => text3d(w, { height: 0.72, color: i % 2 ? '#ffffff' : i === gap ? '#ffd23c' : this.tint, weight: 0.125 }));
     let x = -(parts.reduce((s, p) => s + p.width + 0.3, -0.3)) / 2;
     const show = parts.map((p) => {
       p.position.x = x + p.width / 2;
@@ -176,18 +200,22 @@ export default class BalloonMath extends Game {
       await this.story(kind, a, b, plus, show);
     }
 
-    const values = nearbyChoices(answer, this.level === 2 ? 3 : 4, 0, 20);
+    const values = this.options(asked);
     const colors = shuffle(Object.keys(PAINT));
     const balloons = this.launch(values.map((label, i) => ({ color: colors[i], label })), { y: big ? 1 : 0.3, size: big ? 1.9 : 1.55 });
     const op = plus ? 'plus' : 'take away';
-    this.prompt('Pop the answer!', `What is ${numberWord(a)} ${op} ${numberWord(b)}?`);
+    if (missing) {
+      this.prompt('Pop the missing number!', plus
+        ? `${numberWord(a)} plus what makes ${numberWord(answer)}?`
+        : `${numberWord(a)} take away what leaves ${numberWord(answer)}?`);
+    } else this.prompt('Pop the answer!', `What is ${numberWord(a)} ${op} ${numberWord(b)}?`);
     await this.wait(0.9);       // let them float into place before anyone aims at one
-    const right = await this.choose(balloons, balloons.find((k) => k.value === answer), {
+    const right = await this.choose(balloons, balloons.find((k) => k.value === asked), {
       r: big ? 0.9 : 0.75,
       wrong: () => (big ? undefined : `Tap the ${kind.many} on the cloud to count them.`),
     });
 
-    const q = parts[4], solved = text3d(String(answer), { height: 0.72, color: '#ffd23c', weight: 0.125 });
+    const q = parts[gap], solved = text3d(String(asked), { height: 0.72, color: '#ffd23c', weight: 0.125 });
     solved.position.x = q.position.x + (solved.width - q.width) / 2;
     sign.remove(q);
     sign.add(solved);

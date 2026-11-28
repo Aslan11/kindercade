@@ -4,6 +4,9 @@
  * Each star plays its note of the alphabet song, so the tune the child already
  * knows pulls them along to the next letter. Close the loop and the
  * constellation turns into the thing it was drawing.
+ *
+ * Level 5 runs the alphabet backwards — what comes *before*? — and level 6
+ * skips letters, so "c, f, k, p" has to be put in order without the song's help.
  */
 
 import * as THREE from '../core/three.js';
@@ -36,10 +39,13 @@ export default class StarryAbc extends Game {
   static meta = { id: 'starry-abc', tint: '#7a5cf0', music: 'space' };
 
   init() {
-    // [first letter, how many]
-    this.runs = this.level === 1 ? [[0, 4], [0, 4], [0, 5], [0, 5]]
-      : this.level < 4 ? [[0, 7], [7, 7], [14, 7], [21, 5]]
-        : [5, 6, 6, 7, 7].map((n) => [randInt(1, 26 - n), n]);
+    // The letters each picture is drawn with, in the order they are joined.
+    const run = (first, n) => range(n).map((i) => first + i);
+    this.runs = this.level === 1 ? [run(0, 4), run(0, 4), run(0, 5), run(0, 5)]
+      : this.level < 4 ? [run(0, 7), run(7, 7), run(14, 7), run(21, 5)]
+        : this.level === 4 ? [5, 6, 6, 7, 7].map((n) => run(randInt(1, 26 - n), n))
+          : this.level === 5 ? [5, 6, 6, 7, 7].map((n) => run(randInt(1, 26 - n), n).reverse())
+            : [5, 5, 6, 6, 7].map((n) => sample(range(26), n).sort((a, b) => a - b));
     this.roundsTotal = this.runs.length;
     this.view = { pos: V(0, 3.2, 17.5), look: V(0, 3, 0), fov: 30 };
     this.light({ span: 9, centre: [0, 3, 0], shade: '#b0a4e8' });
@@ -91,24 +97,32 @@ export default class StarryAbc extends Game {
   async play() {
     const figures = Object.fromEntries(Object.entries(FIGURES).map(([n, list]) => [n, shuffle(list)]));
     const used = {};
-    for (const [first, n] of this.runs) {
+    const back = this.level === 5, skip = this.level === 6;
+    for (const run of this.runs) {
+      const n = run.length, lo = Math.min(...run), hi = Math.max(...run);
       used[n] = (used[n] ?? -1) + 1;
       const [name, outline] = figures[n][used[n] % figures[n].length];
-      const stars = outline.map(([x, y], i) => this.star(first + i, MID.x + x * SPAN[0], MID.y + y * SPAN[1]));
+      const stars = outline.map(([x, y], i) => this.star(run[i], MID.x + x * SPAN[0], MID.y + y * SPAN[1]));
       const room = DECOY_SPOTS.filter(([x, y]) => stars.every((s) => Math.hypot(s.position.x - x, s.position.y - y) > 1.7));
-      const decoys = this.level < 4 ? [] : sample(range(26).filter((i) => i < first - 1 || i > first + n), 2).map((i, k) => this.star(i, ...room[k]));
+      // Decoys sit just outside the run. With letters skipped, any letter could belong, so there are none.
+      const decoys = this.level < 4 || skip ? [] : sample(range(26).filter((i) => i < lo - 1 || i > hi + 1), 2).map((i, k) => this.star(i, ...room[k]));
       [...stars, ...decoys].forEach((s, i) => this.appear(s, i * 0.08));
       this.audio.magic();
       await this.wait(0.9);
 
       const say = (s) => LETTER_NAME[ALPHABET[s.index]];
-      this.prompt('Join the stars in ABC order', [this.roundsDone ? 'Another one!' : 'Join the stars in A B C order.', `Find ${say(stars[0])}.`]);
+      const how = back ? ['Join the stars backwards', 'Join the stars backwards, from the end of the alphabet.'] : ['Join the stars in ABC order', 'Join the stars in A B C order.'];
+      this.prompt(how[0], [this.roundsDone ? 'Another one!' : how[1], skip ? 'Which letter comes first?' : `Find ${say(stars[0])}.`]);
       const beams = [];
       let slips = 0;
       for (const [i, s] of stars.entries()) {
-        if (i) this.speech = this.level === 1 ? `Find ${say(s)}.` : `What comes after ${say(stars[i - 1])}?`;
+        if (i) {
+          this.speech = this.level === 1 ? `Find ${say(s)}.` : back ? `What comes before ${say(stars[i - 1])}?`
+            : skip ? `${say(stars[i - 1])}. Which letter comes next?` : `What comes after ${say(stars[i - 1])}?`;
+        }
         s.dancing = this.level === 1;
-        await this.choose([...stars.slice(i), ...decoys], s, { r: 0.68, wrong: (w) => [`That is ${say(w)}.`, i ? this.speech : `Find ${say(s)}.`] });
+        const first = skip ? 'Which letter comes first in the alphabet?' : `Find ${say(s)}.`;
+        await this.choose([...stars.slice(i), ...decoys], s, { r: 0.68, wrong: (w) => [`That is ${say(w)}.`, i ? this.speech : first] });
         slips += this.tries;
         this.tries = 0;
         s.dancing = false;

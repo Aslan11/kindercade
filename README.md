@@ -9,7 +9,8 @@ and unwraps toys that come to live on the beach.
 
 ## The games
 
-Every game has four levels (Robot Road has eight). **Level 1 is pitched at a three-year-old**; older
+Every game has at least four levels: the maths and reading games go up to six, for children
+who outgrow the fourth, and Robot Road has eight. **Level 1 is pitched at a three-year-old**; older
 children start on level 2. Two stars on a level opens the next.
 
 ### 🔢 Numbers
@@ -17,20 +18,20 @@ children start on level 2. Two stars on a level opens the next.
 | Game | What happens | Levels |
 |---|---|---|
 | **Critter Count** | Tap animals into a hay wagon whose seats are a ten frame. Count them all, load exactly *n*, or pick one kind out of a mixed field. | to 3 · to 5 · to 10 · to 20 |
-| **Balloon Pop** | The sum is acted out first — animals parachute in or float away — then pop the answer. Balloon party at half time. | colours & numerals · adding · taking away · within 20 |
-| **Cookie Shop** | Fill a customer's order, ring the bell, bake, and watch them scoff the lot. | to 4 · to 10 · make ten · teens with a box of ten |
-| **See-Saw** | Predict, then let gravity settle it. | big & small · more & fewer · bigger number · balance it |
-| **Frog Hop** | Cross the pond by landing on lily pads in order. | 1–5 · 1–10 and back · missing number · 2s, 5s, 10s |
+| **Balloon Pop** | The sum is acted out first — animals parachute in or float away — then pop the answer. Balloon party at half time. | colours & numerals · adding · taking away · within 20 · missing number · tens & ones to 100 |
+| **Cookie Shop** | Fill a customer's order, ring the bell, bake, and watch them scoff the lot. | to 4 · to 10 · make ten · teens with a box of ten · make twenty · fill to twenty |
+| **See-Saw** | Predict, then let gravity settle it. | big & small · more & fewer · bigger number · balance it · numbers to 100 · bigger sum |
+| **Frog Hop** | Cross the pond by landing on lily pads in order. | 1–5 · 1–10 and back · missing number · 2s, 5s, 10s · 3s and skipping backwards · numbers to 100 |
 
 ### 🔤 Words
 
 | Game | What happens | Levels |
 |---|---|---|
-| **Sound Safari** | Ride the jeep, hear the sound, snap the photo. | find the animal · first sounds · confusable letters · last sounds |
-| **Word Train** | Load one letter per wagon; each says its sound. | match letters · 3 · 4 · 5 letters |
+| **Sound Safari** | Ride the jeep, hear the sound, snap the photo. | find the animal · first sounds · confusable letters · last sounds · middle sounds · sh, ch, th, wh |
+| **Word Train** | Load one letter per wagon; each says its sound. | match letters · 3 · 4 · 5 · 6 · 7 letters |
 | **Letter Racer** | Every letter is a road. Drive it in proper stroke order, laying rainbow paint. | lines & loops · capitals · small letters · digits |
-| **Word Fishing** | Hook the right catch. | letters · rhymes · read a word · sight words |
-| **Starry ABC** | Dot-to-dot to the tune of the alphabet song. | A–E · capitals · small letters · what comes next |
+| **Word Fishing** | Hook the right catch. | letters · rhymes · read a word · sight words · tricky sight words · read longer words alone |
+| **Starry ABC** | Dot-to-dot to the tune of the alphabet song. | A–E · capitals · small letters · what comes next · backwards · ABC order with gaps |
 
 ### 🧩 Puzzles
 

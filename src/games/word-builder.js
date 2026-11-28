@@ -6,6 +6,7 @@
  * than copying — the word itself is never shown. (Level 1 is the exception on
  * purpose: for a three-year-old, matching a letter to its twin *is* the game.)
  * Tap a block or drag it; both work. When the word is right, the train leaves.
+ * The top two levels couple on six and seven wagons.
  */
 
 import * as THREE from '../core/three.js';
@@ -17,10 +18,12 @@ import { sky, ground, clouds, greenery, sun } from '../core/scenery.js';
 import { addWheels, CANDY } from '../core/props.js';
 import { Ease } from '../core/anim.js';
 import { deck, sample, shuffle } from '../core/util.js';
-import { WORDS, LETTER_SOUND, LETTER_NAME, ALPHABET, DECODABLE } from '../data/words.js';
+import { WORDS, LONG_WORDS, LETTER_SOUND, LETTER_NAME, ALPHABET, DECODABLE } from '../data/words.js';
 
-const SPARE = { 1: 0, 2: 1, 3: 2, 4: 2 };
+const SPARE = { 1: 0, 2: 1, 3: 2, 4: 2, 5: 2, 6: 1 };
 const TRACK_Z = -0.6, WAGON = 1.62, DECK = 0.72, TILE = 1.08;
+/** Longest train that fits the screen unshrunk. */
+const ROOM = 11.4;
 
 export default class WordBuilder extends Game {
   static meta = { id: 'word-builder', tint: '#5b8cff', music: 'train' };
@@ -69,11 +72,11 @@ export default class WordBuilder extends Game {
     this.train.add(this.engineCar);
     this.train.position.set(-26, 0.12, TRACK_Z);
     this.scene.add(this.train);
-    // Five wagons are built once; each word couples up as many as it needs.
-    this.wagons = [0, 1, 2, 3, 4].map((i) => {
+    // Seven wagons are built once; each word couples up as many as it needs.
+    this.wagons = [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const w = new THREE.Group();
       w.add(build((b) => {
-        b.box(CANDY[i], [0, 0.58, 0], [WAGON - 0.14, 0.28, 1.2], { surf: 'shiny' });
+        b.box(CANDY[i % CANDY.length], [0, 0.58, 0], [WAGON - 0.14, 0.28, 1.2], { surf: 'shiny' });
         b.box('#ffffff', [0, DECK + TILE / 2 + 0.04, -0.42], [TILE + 0.16, TILE + 0.12, 0.1], { r: 0.05 });
         b.box('#d9cff2', [0, DECK + TILE / 2 + 0.04, -0.36], [TILE - 0.06, TILE - 0.1, 0.04], { ao: false });
         b.rod('#3a3346', [WAGON / 2 - 0.1, 0.52, 0], [WAGON / 2 + 0.1, 0.52, 0], 0.06);
@@ -102,7 +105,8 @@ export default class WordBuilder extends Game {
   async play() {
     const tier = Math.max(1, this.level - 1);
     // The first spelling level sticks to words that are spelt the way they sound.
-    const next = deck(WORDS.filter((w) => w.tier === tier && (this.level !== 2 || DECODABLE.includes(w.word))).map((w) => w.word));
+    const next = deck(this.level >= 5 ? LONG_WORDS[this.level + 1]
+      : WORDS.filter((w) => w.tier === tier && (this.level !== 2 || DECODABLE.includes(w.word))).map((w) => w.word));
     for (let i = 0; i < this.roundsTotal; i++) await this.round(next());
     this.finish();
   }
@@ -125,6 +129,7 @@ export default class WordBuilder extends Game {
     });
     this.engineCar.position.x = length / 2 - 1.55;
     this.train.position.x = -26;
+    this.train.scale.setScalar(Math.min(1, ROOM / length));     // a long word shrinks the train to fit
     const star = this.toy(word, 2.6, [-1.2, 2.16, -4]);
     this.appear(star, 0.6);
     this.hot(star, { r: 1.1, poke: true, tap: () => { star.hop(0.2).spin(); this.audio.speak(word, { rate: 0.75 }); } });
@@ -132,7 +137,9 @@ export default class WordBuilder extends Game {
 
     let letters = [...word, ...sample(ALPHABET.filter((c) => !word.includes(c)), SPARE[this.level])];
     do letters = shuffle(letters); while (letters.join('').startsWith(word));
-    this.tiles = this.row(letters.map((c) => block(c, { size: TILE, color: this.tint })), { y: 0.1, z: 4.6, gap: letters.length > 5 ? 1.22 : 1.5 });
+    const many = letters.length > 7;
+    this.tiles = this.row(letters.map((c) => block(c, { size: many ? 0.98 : TILE, color: this.tint })),
+      { y: 0.1, z: 4.6, gap: many ? 1.12 : letters.length > 5 ? 1.22 : 1.5 });
     for (const t of this.tiles) {
       t.home = t.position.toArray();
       this.hot(t, { r: 0.6, when: () => !t.loaded, tap: () => this.tryLoad(t, this.slots.find((s) => !s.tile)), drop: () => this.dropped(t) });
@@ -174,6 +181,7 @@ export default class WordBuilder extends Game {
     tile.loaded = true;
     slot.tile = tile;
     slot.attach(tile);
+    this.scaleTo(tile, TILE / tile.size, 0.36);    // fit the wagon, however big the train is drawn
     this.audio.speak(this.voiceOf[tile.label], { rate: 0.8 });
     this.jump(tile, [0, DECK, 0.02], { height: 0.9, dur: 0.36 }).then(() => { this.audio.place(); this.fx.sparkle(this.at(slot), 8); });
     if (this.slots.every((s) => s.tile)) this.resolve();

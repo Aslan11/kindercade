@@ -13,6 +13,9 @@
  *
  *   No wrong answer may sound like the right one. C and K both say "kuh", so
  *   they are never offered together.
+ *
+ * The top two levels listen inside the word: the vowel in the middle of c_t,
+ * then the two-letter sounds — sh, ch, th, wh — at the start or the end.
  */
 
 import * as THREE from '../core/three.js';
@@ -35,6 +38,13 @@ const WILD = ['lion', 'tiger', 'zebra', 'elephant', 'monkey', 'giraffe', 'snake'
 const CONFUSABLE = {
   b: 'dp', d: 'bp', p: 'bd', m: 'nw', n: 'mh', w: 'mv', v: 'wf', f: 'vt', g: 'jk', j: 'gy', s: 'zf', c: 'gs', k: 'gt', z: 's', t: 'fd', l: 'r', r: 'lw',
 };
+/** Consonant, short vowel, consonant: the middle letter really is the middle sound. */
+const MIDDLE = /^[bcdfghjklmnpqstvxz][aeiou][bcdfgklmnpstvxz]$/;
+const VOWELS = ['a', 'e', 'i', 'o', 'u'];
+/** Two letters, one sound. Each is a syllable a speech engine can read (see LETTER_SOUND). */
+const DIGRAPH_SOUND = { sh: 'shuh', ch: 'chuh', th: 'thuh', wh: 'wuh' };
+/** Every picture we have that starts or ends with one, and where it is. */
+const DIGRAPH_WORDS = [['shoe', 0], ['sheep', 0], ['chair', 0], ['whale', 0], ['fish', 2], ['brush', 3], ['peach', 3], ['moth', 2]];
 const LAP = 48;      // the background repeats every this many units
 const HOP = 16;      // …and the jeep covers this much between stops
 
@@ -148,6 +158,7 @@ export default class SoundSafari extends Game {
   /* ----------------------------------------------------------------- rounds */
 
   async play() {
+    if (this.level >= 5) return this.playInside();
     const end = this.level === 4;
     // "bel_" would print its own answer, so doubled endings sit the last level out.
     const fair = end ? (w) => endsWithItsLetter(w) && !/(.)\1$/.test(w) : startsWithItsLetter;
@@ -156,7 +167,18 @@ export default class SoundSafari extends Game {
     for (let i = 0; i < this.roundsTotal; i++) {
       if (this.level === 1) await this.spot(next());
       else if (!end && i % 3 === 2) await this.whichStarts(next(), pool);
-      else await this.whichLetter(next(), end);
+      else await this.whichLetter(next(), end ? 'end' : 'start');
+    }
+    this.finish();
+  }
+
+  /** Levels 5 and 6: the sound is in the middle of the word, or two letters long. */
+  async playInside() {
+    const middle = this.level === 5;
+    const next = deck(middle ? WORDS.filter((w) => MIDDLE.test(w.word)).map((w) => [w.word, 1]) : DIGRAPH_WORDS);
+    for (let i = 0; i < this.roundsTotal; i++) {
+      const [word, at] = next();
+      await this.whichLetter(word, middle ? 'middle' : at ? 'end' : 'start', at, middle ? 1 : 2);
     }
     this.finish();
   }
@@ -173,12 +195,13 @@ export default class SoundSafari extends Game {
   }
 
   /** The word with a hole in it, on a wooden sign. */
-  sign(word, hole) {
+  sign(word, hole, len = 1) {
     const step = 0.92, g = new THREE.Group();
     g.add(slab(word.length * step + 0.4, 1.36, 0.2, '#ffffff', 0.1));
     [...word].forEach((ch, i) => {
-      const x = (i - (word.length - 1) / 2) * step;
-      const mark = i === hole ? slab(0.76, 1.06, 0.06, '#e2d9f7', 0.03) : text3d(ch, { height: 0.86, color: '#3f9bf0', shadow: false });
+      if (i > hole && i < hole + len) return;       // a two-letter hole is drawn once
+      const x = (i + (i === hole ? (len - 1) / 2 : 0) - (word.length - 1) / 2) * step;
+      const mark = i === hole ? slab(0.76 + (len - 1) * step, 1.06, 0.06, '#e2d9f7', 0.03) : text3d(ch, { height: 0.86, color: '#3f9bf0', shadow: false });
       mark.position.set(x, i === hole ? 0.15 : 0.82, 0.14);
       g.add(mark);
       if (i === hole) g.slot = V(x, 0.82, 0.24);
@@ -190,27 +213,44 @@ export default class SoundSafari extends Game {
   }
 
   distractors(answer, word, n) {
+    if (answer.length > 1) return sample(Object.keys(DIGRAPH_SOUND).filter((d) => d !== answer), n);
+    if (VOWELS.includes(answer)) {
+      // A and O both say "ah" here, so only one of them can be a wrong answer.
+      const heard = new Set([LETTER_SOUND[answer]]);
+      return shuffle(VOWELS).filter((v) => !heard.has(LETTER_SOUND[v]) && heard.add(LETTER_SOUND[v])).slice(0, n);
+    }
     const ok = (c) => c !== word[0] && c !== word[word.length - 1] && LETTER_SOUND[c] !== LETTER_SOUND[answer] && !(answer === 'x' && 'ks'.includes(c));
     const tricky = this.level >= 3 ? [...(CONFUSABLE[answer] || '')].filter(ok) : [];
     const first = tricky.length ? [pick(tricky)] : [];
     return [...first, ...sample(SOUND_LETTERS.filter((c) => ok(c) && c !== first[0]), n - first.length)];
   }
 
-  async whichLetter(word, end) {
-    const hole = end ? word.length - 1 : 0, answer = word[hole], sound = LETTER_SOUND[answer];
-    const verb = end ? 'ends' : 'starts';
+  /**
+   * Which letter is missing from the sign? `where` is 'start', 'end' or
+   * 'middle'; `hole` and `len` say which letters, for the levels that need it.
+   */
+  async whichLetter(word, where, hole = where === 'end' ? word.length - 1 : 0, len = 1) {
+    const end = where === 'end';
+    const answer = word.slice(hole, hole + len), soundOf = (c) => DIGRAPH_SOUND[c] || LETTER_SOUND[c], sound = soundOf(answer);
+    const verb = where === 'middle' ? 'has' : end ? 'ends' : 'starts';
+    const heard = where === 'middle' ? `${word} has ${sound} in the middle` : `${word} ${verb} with ${sound}`;
+    const ask = where === 'middle' ? ['What sound is in the middle?', `What sound is in the middle of ${word}?`]
+      : [`What sound does it ${end ? 'end' : 'start'} with?`, `What sound does ${word} ${end ? 'end' : 'start'} with?`];
     const [toy] = await this.arrive([word], 2.7, 0, 1.3);
     this.poke(toy, { r: 1.1, sound: 'squeak' });
-    const sign = this.sign(word, hole);
+    const sign = this.sign(word, hole, len);
     const letters = shuffle([answer, ...this.distractors(answer, word, this.level === 2 ? 2 : 3)]);
-    const tiles = this.row(letters.map((c, i) => block(c.toUpperCase() + c, { size: 1.15, width: 1.45, color: CANDY[i] })), { x: 0.2, z: 4.95, gap: 1.8 });
-    const helped = [{ text: word, rate: 0.72, gap: 0.35 }, { text: `${word} ${verb} with ${sound}, ${sound}`, rate: 0.8, gap: 0.3 }, 'Which letter?'];
+    const tiles = this.row(letters.map((c, i) => {
+      const t = block(len > 1 ? c : c.toUpperCase() + c, { size: 1.15, width: 1.45, color: CANDY[i] });
+      t.sound = soundOf(c);
+      return t;
+    }), { x: 0.2, z: 4.95, gap: 1.8 });
+    const helped = [{ text: word, rate: 0.72, gap: 0.35 }, { text: `${heard}, ${sound}, ${sound}`, rate: 0.8, gap: 0.3 }, len > 1 ? 'Which letters?' : 'Which letter?'];
     // Level 2 pulls the sound out of the word; after that it is the child's job, until they need a hand.
-    this.prompt(`What sound does it ${end ? 'end' : 'start'} with?`, this.level === 2 ? helped
-      : [{ text: word, rate: 0.7, gap: 0.4 }, { text: `What sound does ${word} ${end ? 'end' : 'start'} with?`, rate: 0.9 }]);
+    this.prompt(ask[0], this.level === 2 ? helped : [{ text: word, rate: 0.7, gap: 0.4 }, { text: ask[1], rate: 0.9 }]);
     const right = await this.choose(tiles, tiles[letters.indexOf(answer)], {
       r: 0.75,
-      wrong: (t) => { this.speech = helped; return [{ text: `That one says ${LETTER_SOUND[t.label[1]]}.`, rate: 0.85, gap: 0.3 }, ...helped.slice(1)]; },
+      wrong: (t) => { this.speech = helped; return [{ text: `That one says ${t.sound}.`, rate: 0.85, gap: 0.3 }, ...helped.slice(1)]; },
     });
     this.audio.stopSpeech();
     tiles.forEach((t) => { if (t !== right) this.vanish(t); });
@@ -223,8 +263,8 @@ export default class SoundSafari extends Game {
     this.appear(found);
     this.snap(toy);
     await this.talk([
-      { text: `${word} ${verb} with ${sound}`, rate: 0.82, gap: 0.3, delay: 0.4 },
-      { text: `That is ${LETTER_NAME[answer]}`, rate: 0.9 },
+      { text: heard, rate: 0.82, gap: 0.3, delay: 0.4 },
+      { text: `That is ${[...answer].map((c) => LETTER_NAME[c]).join(', ')}`, rate: 0.9 },
     ], { min: 2 });
   }
 

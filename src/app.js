@@ -144,7 +144,7 @@ function chooseGame(g) {
   audio.speak(`${g.title}! Pick a level.`);
   openSheet(`
     <h2 style="color:${g.tint}">${g.title}</h2>
-    <div class="levels">${g.levels.map((label, i) => `
+    <div class="levels" style="--cols:${g.levels.length === 6 ? 3 : 4}">${g.levels.map((label, i) => `
       <button class="level" type="button" data-level="${i + 1}" style="--c:${g.tint}" aria-label="Level ${i + 1}: ${label}"
               ${i + 1 > open ? 'aria-disabled="true"' : ''}>
         <b>${i + 1 > open ? ICONS.lock : i + 1}</b>

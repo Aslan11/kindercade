@@ -8,6 +8,9 @@
  *      answers share letters with the right one so guessing from the first
  *      letter is not enough
  *   4  hear a sight word and catch it in writing
+ *   5  the same, with harder sight words — "because", "their", "friend"
+ *   6  read a longer word all alone — "sheep", "rocket", "penguin" — and catch
+ *      its picture; tapping a letter only names it, so the reading is theirs
  */
 
 import * as THREE from '../core/three.js';
@@ -18,7 +21,10 @@ import { text3d } from '../core/glyphs.js';
 import { sky, clouds, sun } from '../core/scenery.js';
 import { Ease } from '../core/anim.js';
 import { deck, makeRng, pick, rand, sample, shuffle } from '../core/util.js';
-import { ALPHABET, DECODABLE, LETTER_NAME, LETTER_SOUND, RHYMES, SIGHT_WORDS } from '../data/words.js';
+import { ALPHABET, DECODABLE, LETTER_NAME, LETTER_SOUND, LONG_WORDS, RHYMES, SIGHT_WORDS, TRICKY_WORDS, WORDS } from '../data/words.js';
+
+/** Words with a picture to catch, past the ones a beginner can sound out letter by letter. */
+const BIG_WORDS = [...WORDS.filter((w) => w.tier > 1 && !DECODABLE.includes(w.word)).map((w) => w.word), ...LONG_WORDS[6]];
 
 const SWIMMERS = ['fish', 'whale', 'octopus', 'crab', 'turtle'];
 const SURFACE = 4.2;
@@ -142,7 +148,7 @@ export default class WordFishing extends Game {
     this.audio.swoop();
     const { x, y } = catchIt.position;
     await this.to(this.reel, { x, y: y + 1.7 }, 0.36, { ease: Ease.outQuad });
-    this.win(catchIt, { quiet: this.level === 3 });    // keep the word in view while it is sounded out
+    this.win(catchIt, { quiet: this.level === 3 || this.level === 6 });    // keep the word in view while it is sounded out
     catchIt.wiggle(1.5);
     await this.wait(0.75);
     this.audio.whoosh();
@@ -160,6 +166,7 @@ export default class WordFishing extends Game {
   async play() {
     const [pool, round] = {
       1: [ALPHABET, this.letter], 2: [RHYMES, this.rhyme], 3: [DECODABLE, this.read], 4: [SIGHT_WORDS, this.sight],
+      5: [TRICKY_WORDS, this.sight], 6: [BIG_WORDS, this.read],
     }[this.level];
     const next = deck(pool);
     for (let i = 0; i < this.roundsTotal; i++) await round.call(this, next());
@@ -203,28 +210,33 @@ export default class WordFishing extends Game {
   }
 
   async read(word) {
+    // Big words don't sound out a letter at a time ("sheep" is not s-h-e-e-p), so they are spelt by name instead.
+    const big = this.level === 6, pool = big ? BIG_WORDS : DECODABLE, voice = big ? LETTER_NAME : LETTER_SOUND;
+    const step = big ? 0.86 : 0.98;
     const letters = [...word].map((c, i) => {
-      const t = new Toy(text3d(c, { height: 0.88, color: '#ff4d78' }), 0.8, { idle: 0 });
-      t.position.set((i - (word.length - 1) / 2) * 0.98, 0.14, 0.2);
+      const t = new Toy(text3d(c, { height: big ? 0.8 : 0.88, color: '#ff4d78' }), 0.8, { idle: 0 });
+      t.position.set((i - (word.length - 1) / 2) * step, 0.14, 0.2);
       t.hotAt = V(0, -0.15, 0);
-      return this.hot(t, { r: 0.45, tap: () => { t.hop(0.3); this.audio.speak(LETTER_SOUND[c], { rate: 0.8 }); } });
+      return this.hot(t, { r: 0.45, tap: () => { t.hop(0.3); this.audio.speak(voice[c], { rate: 0.8 }); } });
     });
-    const board = this.board(word.length * 0.98 + 0.5, ...letters);
-    const fish = this.swimmers(shuffle([word, ...lookalikes(word, DECODABLE, 2)]), true);
-    const soundOut = [...word].map((c, i) => ({ text: LETTER_SOUND[c], rate: 0.75, gap: 0.2, onStart: () => letters[i].hop(0.3) }));
+    const board = this.board(word.length * step + 0.5, ...letters);
+    const fish = this.swimmers(shuffle([word, ...lookalikes(word, pool, 2)]), true);
+    const soundOut = big
+      ? [{ text: `${word}!`, rate: 0.8, gap: 0.2, onStart: () => letters.forEach((l) => l.hop(0.3)) }]
+      : [...word].map((c, i) => ({ text: LETTER_SOUND[c], rate: 0.75, gap: 0.2, onStart: () => letters[i].hop(0.3) }));
     await this.wait(1);
-    this.prompt('Read it, then catch it', this.roundsDone ? 'Read the word!' : ['Read the word. Then catch its picture!', 'Tap a letter to hear its sound.']);
+    this.prompt('Read it, then catch it', this.roundsDone ? 'Read the word!' : ['Read the word. Then catch its picture!', big ? 'Tap a letter to hear its name.' : 'Tap a letter to hear its sound.']);
     const right = await this.choose(fish, fish.find((f) => f.item === word), {
-      r: 1.4, wrong: (f) => [`That is the ${f.item}.`, "Let's sound it out.", ...soundOut],
+      r: 1.4, wrong: (f) => [`That is the ${f.item}.`, ...(big ? ['Look at the letters again.'] : ["Let's sound it out.", ...soundOut])],
     });
-    const said = this.talk([...soundOut, { text: `${word}!`, rate: 0.8 }]);
+    const said = this.talk(big ? soundOut : [...soundOut, { text: `${word}!`, rate: 0.8 }]);
     await this.land(right, fish);
     await said;
     this.vanish(board);
   }
 
   async sight(word) {
-    const fish = this.swimmers(shuffle([word, ...lookalikes(word, SIGHT_WORDS, 3)]));
+    const fish = this.swimmers(shuffle([word, ...lookalikes(word, this.level === 5 ? TRICKY_WORDS : SIGHT_WORDS, 3)]));
     await this.wait(1);
     this.prompt('Catch the word you hear', ['Catch the word', { text: word, rate: 0.7 }]);
     const right = await this.choose(fish, fish.find((f) => f.item === word), {

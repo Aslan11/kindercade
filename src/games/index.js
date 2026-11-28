@@ -15,34 +15,34 @@ export const GAMES = [
   },
   {
     id: 'balloon-math', title: 'Balloon Pop', subject: 'math', tint: '#ff6b8b',
-    skill: 'Adding & subtracting to 20', levels: ['Colours & numbers', 'Adding', 'Taking away', 'Big numbers'],
+    skill: 'Adding & subtracting to 100', levels: ['Colours & numbers', 'Adding', 'Taking away', 'Big numbers', 'Missing numbers', 'Tens & ones'],
     load: () => import('./balloon-math.js'),
   },
   {
     id: 'cookie-kitchen', title: 'Cookie Shop', subject: 'math', tint: '#e8913c',
-    skill: 'Number bonds & ten frames', levels: ['Little orders', 'Fill the order', 'Make ten', 'Teen numbers'],
+    skill: 'Number bonds & ten frames', levels: ['Little orders', 'Fill the order', 'Make ten', 'Teen numbers', 'Make twenty', 'Fill to twenty'],
     load: () => import('./cookie-kitchen.js'),
   },
   {
     id: 'see-saw', title: 'See-Saw', subject: 'math', tint: '#ffb52e',
-    skill: 'Comparing: bigger, more, fewer, equal', levels: ['Big & small', 'More & fewer', 'Bigger number', 'Balance it'],
+    skill: 'Comparing: bigger, more, fewer, equal', levels: ['Big & small', 'More & fewer', 'Bigger number', 'Balance it', 'Numbers to 100', 'Bigger sum'],
     load: () => import('./see-saw.js'),
   },
   {
     id: 'frog-hop', title: 'Frog Hop', subject: 'math', tint: '#3dcc77',
-    skill: 'Number order & skip counting', levels: ['1 to 5', '1 to 10', 'Missing numbers', 'Skip counting'],
+    skill: 'Number order & skip counting', levels: ['1 to 5', '1 to 10', 'Missing numbers', 'Skip counting', 'Skip backwards', 'Numbers to 100'],
     load: () => import('./frog-hop.js'),
   },
 
   /* ── Words ─────────────────────────────────────────────────────────── */
   {
     id: 'sound-safari', title: 'Sound Safari', subject: 'spelling', tint: '#2fb0ee',
-    skill: 'Beginning sounds & phonics', levels: ['Find the animal', 'First sounds', 'Tricky letters', 'Last sounds'],
+    skill: 'Beginning sounds & phonics', levels: ['Find the animal', 'First sounds', 'Tricky letters', 'Last sounds', 'Middle sounds', 'Sh, ch, th'],
     load: () => import('./sound-safari.js'),
   },
   {
     id: 'word-builder', title: 'Word Train', subject: 'spelling', tint: '#5b8cff',
-    skill: 'Spelling 3–5 letter words', levels: ['Match letters', '3 letters', '4 letters', '5 letters'],
+    skill: 'Spelling 3–7 letter words', levels: ['Match letters', '3 letters', '4 letters', '5 letters', '6 letters', '7 letters'],
     load: () => import('./word-builder.js'),
   },
   {
@@ -52,12 +52,12 @@ export const GAMES = [
   },
   {
     id: 'word-fishing', title: 'Word Fishing', subject: 'spelling', tint: '#2a8fe0',
-    skill: 'Reading words, rhymes & sight words', levels: ['Catch a letter', 'Rhymes', 'Read a word', 'Sight words'],
+    skill: 'Reading words, rhymes & sight words', levels: ['Catch a letter', 'Rhymes', 'Read a word', 'Sight words', 'Tricky words', 'Read big words'],
     load: () => import('./word-fishing.js'),
   },
   {
     id: 'starry-abc', title: 'Starry ABC', subject: 'spelling', tint: '#7a5cf0',
-    skill: 'Alphabet order', levels: ['A to E', 'Big letters', 'Little letters', 'What comes next'],
+    skill: 'Alphabet order', levels: ['A to E', 'Big letters', 'Little letters', 'What comes next', 'Backwards', 'ABC order'],
     load: () => import('./starry-abc.js'),
   },
 

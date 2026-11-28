@@ -115,6 +115,15 @@ export const WORDS = [
 ];
 
 /**
+ * Longer words for the top spelling levels, kept apart from WORDS so they
+ * don't leak into the phonics games, which want short, regular words.
+ */
+export const LONG_WORDS = {
+  6: ['banana', 'castle', 'cactus', 'guitar', 'monkey', 'planet', 'rocket', 'sprout', 'turtle', 'flower', 'cookie', 'camera', 'trophy', 'puzzle'],
+  7: ['balloon', 'penguin', 'unicorn', 'giraffe', 'octopus', 'cupcake', 'rainbow', 'ladybug'],
+};
+
+/**
  * "A is for apple": one toy per letter, chosen so the word starts with the
  * letter's everyday sound wherever English allows it.
  */
@@ -221,6 +230,13 @@ export const DECODABLE = [
 export const SIGHT_WORDS = [
   'the', 'and', 'see', 'can', 'go', 'is', 'it', 'in', 'up', 'we', 'you', 'look', 'play', 'run', 'big', 'red', 'my',
   'me', 'not', 'said', 'come', 'here', 'jump', 'make', 'help', 'find', 'down', 'away', 'blue', 'like', 'have', 'she', 'he', 'was',
+];
+
+/** The next sight words: longer, and fewer of them can be sounded out. */
+export const TRICKY_WORDS = [
+  'they', 'what', 'where', 'there', 'were', 'some', 'come', 'could', 'would', 'should', 'your', 'who', 'when', 'why',
+  'one', 'two', 'three', 'four', 'into', 'little', 'with', 'this', 'that', 'them', 'then', 'very', 'from', 'going',
+  'because', 'people', 'once', 'many', 'any', 'again', 'about', 'after', 'every', 'friend', 'school', 'their',
 ];
 
 /** Number words 0–20 for the arithmetic games' voice-over; larger numerals read fine as digits. */

@@ -6,6 +6,8 @@
  * looks like "five and one more". Level 3 asks which plate makes ten — and a
  * wrong plate still hops on, so the gap or the overflow can be seen. Level 4
  * adds a box of ten, which makes "fourteen is ten and four" something you do.
+ * Level 5 is level 3 on the big tray: which plate makes twenty? Level 6 starts
+ * with a few on the tray and leaves the child to fill it to twenty themselves.
  */
 
 import * as THREE from '../core/three.js';
@@ -20,7 +22,7 @@ import { deck, range, nearbyChoices } from '../core/util.js';
 import { numberWord } from '../data/words.js';
 
 const CUSTOMERS = ['bear', 'panda', 'lion', 'monkey', 'koala', 'tiger', 'dog', 'elephant', 'bunny', 'wolf'];
-const ORDERS = { 1: [1, 2, 3, 4], 2: [3, 4, 5, 6, 7, 8, 9, 10], 3: [2, 3, 4, 5, 6, 7, 8], 4: [11, 12, 13, 14, 15, 16, 17, 18, 19] };
+const ORDERS = { 1: [1, 2, 3, 4], 2: [3, 4, 5, 6, 7, 8, 9, 10], 3: [2, 3, 4, 5, 6, 7, 8], 4: [11, 12, 13, 14, 15, 16, 17, 18, 19], 5: [11, 12, 13, 14, 15, 16, 17, 18], 6: [3, 4, 5, 6, 7, 8, 9] };
 const TRAY = [0, 0.02, 0.75];
 const OVEN = [-4.35, 0.5, -3.4];
 const FRONT = 3.75;
@@ -46,6 +48,9 @@ export default class CookieKitchen extends Game {
 
   init() {
     this.roundsTotal = this.level === 1 ? 5 : 6;
+    // Levels 3 and 5 are number bonds: pick the plate that fills the tray to ten, or to twenty.
+    this.bonds = this.level === 3 || this.level === 5;
+    this.target = this.level === 5 ? 20 : 10;
     this.view = { pos: V(0, 8.6, 14), look: V(0, 1.05, -0.6), fov: 30 };
     this.light({ span: 10, sun: '#fff6e8' });
     this.scene.background = new THREE.Color('#ffd9b8');
@@ -53,7 +58,7 @@ export default class CookieKitchen extends Game {
     this.buildTray();
     this.addPal([-1.75, -0.55, -2.9], { size: 2.5, hat: 'chef-hat' });
     this.cookies = [];
-    if (this.level !== 3) this.buildControls();
+    if (!this.bonds) this.buildControls();
   }
 
   buildShop() {
@@ -78,7 +83,7 @@ export default class CookieKitchen extends Game {
   }
 
   buildTray() {
-    const frames = this.level === 4 ? 2 : 1, rows = this.level === 1 ? 1 : 2;
+    const frames = this.level >= 4 ? 2 : 1, rows = this.level === 1 ? 1 : 2;
     const cell = this.cell = frames === 2 ? 0.9 : 1.2;
     const w = cell * 5 + 0.3;
     this.slots = [];
@@ -99,7 +104,7 @@ export default class CookieKitchen extends Game {
     // Tapping the tray takes the last cookie back off.
     this.hot(this.tray, {
       box: [(w * frames) / 2, (cell * rows) / 2 + 0.2], flat: true, at: [0, 0.2, 0],
-      when: () => this.level !== 3, tap: () => this.takeBack(),
+      when: () => !this.bonds, tap: () => this.takeBack(),
     });
   }
 
@@ -111,11 +116,11 @@ export default class CookieKitchen extends Game {
     }, { ao: true });
     jar.scale.setScalar(1.15);
     this.jar = new Toy(jar, 1.4);
-    this.jar.position.set(this.level === 4 ? -0.9 : -2.4, 0, FRONT);
+    this.jar.position.set(this.level >= 4 ? -0.9 : -2.4, 0, FRONT);
     this.scene.add(this.jar);
     this.hot(this.jar, { r: 0.85, tap: () => { this.jar.boing(); this.add(1, this.jar); } });
 
-    this.bell = this.toy('bell', 1.3, [this.level === 4 ? 3.2 : 2.4, 0, FRONT]);
+    this.bell = this.toy('bell', 1.3, [this.level >= 4 ? 3.2 : 2.4, 0, FRONT]);
     this.hot(this.bell, { r: 0.8, tap: () => this.ring() });
 
     if (this.level < 4) return;
@@ -179,12 +184,19 @@ export default class CookieKitchen extends Game {
     const nextOrder = deck(ORDERS[this.level]), nextCustomer = deck(CUSTOMERS);
     for (let i = 0; i < this.roundsTotal; i++) {
       const n = nextOrder();
-      this.order = this.level === 3 ? 10 : n;
+      this.order = this.bonds ? this.target : this.level === 6 ? 20 : n;
       await this.welcome(nextCustomer());
       let line = `${numberWord(n)} ${n === 1 ? 'cookie' : 'cookies'}! Yum!`;
-      if (this.level === 3) {
+      if (this.bonds) {
         await this.makeTen(n);
-        line = `${numberWord(n)} and ${numberWord(10 - n)} make ten!`;
+        line = `${numberWord(n)} and ${numberWord(this.target - n)} make ${numberWord(this.target)}!`;
+      } else if (this.level === 6) {
+        // Some are on the tray already: how many more make twenty?
+        this.cookies = range(n).map((k) => this.bakeOne('dark', this.slots[k]));
+        this.cookies.forEach((c, k) => this.appear(c, k * 0.05));
+        this.prompt('Fill the tray to 20!', [`I want twenty cookies. The tray has ${numberWord(n)}.`, ...(i < 2 ? ['Use the box of ten, and the jar. Then ring the bell!'] : [])]);
+        await this.ask();
+        line = `${numberWord(n)} and ${numberWord(20 - n)} make twenty!`;
       } else {
         const how = this.level === 4 ? 'Use the box of ten, and the jar.' : 'Tap the jar. Then ring the bell!';
         this.prompt(`${n} ${n === 1 ? 'cookie' : 'cookies'}, please!`, [`${numberWord(n)} ${n === 1 ? 'cookie' : 'cookies'}, please!`, ...(i < 2 ? [how] : [])]);
@@ -221,11 +233,12 @@ export default class CookieKitchen extends Game {
     await this.appear(b);
   }
 
-  /** Level 3: some are baked already. Which plate fills the tray exactly? */
+  /** Levels 3 and 5: some are baked already. Which plate fills the tray exactly? */
   async makeTen(have) {
+    const goal = this.target, say = numberWord(goal);
     this.cookies = range(have).map((i) => this.bakeOne('dark', this.slots[i]));
     this.cookies.forEach((c, i) => this.appear(c, i * 0.05));
-    const plates = this.row(nearbyChoices(10 - have, 3, 1, 9).map((n) => {
+    const plates = this.row(nearbyChoices(goal - have, 3, 1, 9).map((n) => {
       const g = new THREE.Group();
       g.add(build((b) => b.cyl('#ffffff', [0, 0.05, 0], [1.2, 0.9], 0.1, { scale: [1.12, 1, 0.72], seg: 32 })));
       const plate = new Toy(g, 1.6, { idle: 0 });
@@ -240,8 +253,8 @@ export default class CookieKitchen extends Game {
       });
       return plate;
     }), { z: FRONT - 0.15, gap: 3.05 });
-    this.prompt('Which plate makes 10?', [`I want ten cookies. The tray has ${numberWord(have)}.`, 'Which plate makes ten?']);
-    const right = await this.choose(plates, plates.find((p) => p.value === 10 - have), {
+    this.prompt(`Which plate makes ${goal}?`, [`I want ${say} cookies. The tray has ${numberWord(have)}.`, `Which plate makes ${say}?`]);
+    const right = await this.choose(plates, plates.find((p) => p.value === goal - have), {
       r: 1.2, wrong: (p) => { this.demonstrate(() => this.tryPlate(p, have)); return null; },
     });
     await this.pour(right, have);
@@ -254,8 +267,10 @@ export default class CookieKitchen extends Game {
     return Promise.all(plate.load.map((c, i) => {
       this.tray.attach(c);
       this.scaleTo(c, 1, 0.36, { delay: i * 0.1 });
-      const over = have + i - 10;
-      const to = over < 0 ? this.slots[have + i] : [3.9 + (over % 2) * 1, 0.02, -0.6 + Math.floor(over / 2) * 1.1];
+      const over = have + i - this.target;
+      // Spares land beside a small tray, or along the back of the big one.
+      const to = over < 0 ? this.slots[have + i]
+        : this.target === 10 ? [3.9 + (over % 2) * 1, 0.02, -0.6 + Math.floor(over / 2) * 1.1] : [-3.6 + over * 0.9, 0.02, -1.55];
       return this.jump(c, to, { height: 1.2, dur: 0.38, delay: i * 0.1 }).then(() => this.audio.step(have + i));
     }));
   }
@@ -263,7 +278,7 @@ export default class CookieKitchen extends Game {
   async tryPlate(plate, have) {
     await this.pour(plate, have);
     const total = have + plate.value;
-    await this.talk([`That makes ${numberWord(total)}.`, total < 10 ? 'Not enough!' : 'Too many!'], { min: 1.4 });
+    await this.talk([`That makes ${numberWord(total)}.`, total < this.target ? 'Not enough!' : 'Too many!'], { min: 1.4 });
     await Promise.all(plate.load.map((c, i) => {
       plate.act.children[0].attach(c);
       this.scaleTo(c, 0.47, 0.3, { delay: i * 0.04 });
@@ -276,7 +291,7 @@ export default class CookieKitchen extends Game {
     await this.wait(0.7);
     this.vanish(this.bubble);
     this.audio.whoosh();
-    this.scaleTo(this.tray, this.level === 4 ? 0.22 : 0.34, 0.55);
+    this.scaleTo(this.tray, this.level >= 4 ? 0.22 : 0.34, 0.55);
     await this.jump(this.tray, [OVEN[0], OVEN[1] - 0.1, OVEN[2] + 0.2], { height: 1.4, dur: 0.55 });
     this.glow.visible = true;
     this.pal.feel('think', 1);
@@ -317,17 +332,17 @@ export default class CookieKitchen extends Game {
   /* ------------------------------------------------------------------ hints */
 
   solution() {
-    if (this.level === 3) return super.solution();
+    if (this.bonds) return super.solution();
     const n = this.cookies.length;
     if (n === this.order) return { tap: this.bell };
     if (n > this.order) return { tap: this.tray };
     return { tap: this.tenBox && this.order - n >= 10 ? this.tenBox : this.jar };
   }
 
-  nudgeChoices() { if (this.level === 3) super.nudgeChoices(); else [this.jar, this.bell, this.tenBox].forEach((t) => t?.hop(0.2)); }
+  nudgeChoices() { if (this.bonds) super.nudgeChoices(); else [this.jar, this.bell, this.tenBox].forEach((t) => t?.hop(0.2)); }
 
   hint() {
     this.replayPrompt();
-    if (this.level === 1 || (this.level !== 3 && !this.cookies.length)) this.point(this.solution());
+    if (this.level === 1 || (!this.bonds && !this.cookies.length)) this.point(this.solution());
   }
 }
